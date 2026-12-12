@@ -45,7 +45,7 @@
     },
     {
       "name": "search_agent_notes",
-      "description": "Поиск по заметкам с возвратом совпавших строк и номеров строк."
+      "description": "HOT ONLY — grep agent-notes.md (L0/L1 session notes). Not corpus KB — use recall_knowledge for topics/playbooks/incidents. workspace_path optional when primary root from --config."
     },
     {
       "name": "extract_from_archive",
@@ -90,6 +90,10 @@
     {
       "name": "list_knowledge_files",
       "description": "Проекция графа OKF по узлам и связям в knowledge/. Пересекает любые графовые фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query). validate=true добавляет итоги проверки без спама старых предупреждений."
+    },
+    {
+      "name": "recall_knowledge",
+      "description": "Unified KB recall — auto picks corpus (tags/search) then hot notes. Prefer this over search_agent_notes."
     },
     {
       "name": "get_definition",

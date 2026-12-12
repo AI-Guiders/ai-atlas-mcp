@@ -50,7 +50,7 @@ LEGACY (ADR-027): откатить заметки к ревизии из .revisi
 
 ### `search_agent_notes`
 
-Поиск по заметкам с возвратом совпавших строк и номеров строк.
+HOT ONLY — grep agent-notes.md (L0/L1 session notes). Not corpus KB — use recall_knowledge for topics/playbooks/incidents. workspace_path optional when primary root from --config.
 
 ### `extract_from_archive`
 
@@ -95,6 +95,10 @@ LEGACY (ADR-027): откатить заметки к ревизии из .revisi
 ### `list_knowledge_files`
 
 Проекция графа OKF по узлам и связям в knowledge/. Пересекает любые графовые фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query). validate=true добавляет итоги проверки без спама старых предупреждений.
+
+### `recall_knowledge`
+
+Unified KB recall — auto picks corpus (tags/search) then hot notes. Prefer this over search_agent_notes.
 
 ### `get_definition`
 

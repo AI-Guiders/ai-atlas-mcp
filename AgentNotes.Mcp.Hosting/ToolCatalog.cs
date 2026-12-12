@@ -482,6 +482,27 @@ public static class ToolCatalog
                 },
                 required = new[] { "delta_radius" }
             })
+        },
+        new()
+        {
+            Name = "knowledge_graph",
+            Description = "OKF-граф и валидация бандла knowledge/: mode=validate (OKF + циклы + изоляция контуров) | slice (k-hop окрестность вокруг concept_id) | path (кратчайший путь concept_id → target_id) | mermaid (схема окрестности).",
+            InputSchema = Schema(new
+            {
+                type = "object",
+                properties = new
+                {
+                    knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config." },
+                    knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]]." },
+                    mode = new { type = "string", description = "validate (default) | slice | path | mermaid." },
+                    concept_id = new { type = "string", description = "Concept ID (например adr/028-okf-native-sources-sharpyaml-markdig); обязателен для slice/path/mermaid." },
+                    target_id = new { type = "string", description = "Целевой Concept ID для mode=path." },
+                    hops = new { type = "integer", description = "Глубина окрестности для slice/mermaid (1–4, default 1)." },
+                    limit = new { type = "integer", description = "Максимум элементов в ответе (1–500, default 100)." },
+                    refresh = new { type = "boolean", description = "Принудительно пересобрать кэш графа." }
+                },
+                required = Array.Empty<string>()
+            })
         }
     ];
 

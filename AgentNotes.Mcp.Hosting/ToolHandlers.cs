@@ -51,6 +51,7 @@ public sealed class ToolHandlers
             "read_knowledge_file" => ReadKnowledgeFile(args),
             "list_knowledge_files" => ListKnowledgeFiles(args),
             "knowledge_tags" => KnowledgeTags(args),
+            "knowledge_graph" => KnowledgeGraph(args),
             "get_definition" => GetDefinition(args),
             "list_pack" => ListPack(args),
             "get_process" => GetProcess(args),
@@ -369,5 +370,18 @@ public sealed class ToolHandlers
             openCount = oi;
         var claim = ToolArgs.OptionalString(args, "claim");
         return _storage.RadiusGateCheck(delta, openCount, claim);
+    }
+
+    private string KnowledgeGraph(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        var knowledgePath = ToolArgs.OptionalKnowledgePath(args);
+        var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
+        var mode = ToolArgs.OptionalString(args, "mode") ?? "validate";
+        var conceptId = ToolArgs.OptionalString(args, "concept_id");
+        var targetId = ToolArgs.OptionalString(args, "target_id");
+        var hops = ToolArgs.GetIntOrDefault(args, "hops", 1, 1, 4);
+        var limit = ToolArgs.GetIntOrDefault(args, "limit", 100, 1, 500);
+        var refresh = ToolArgs.GetBoolOrDefault(args, "refresh", false);
+        return _storage.QueryKnowledgeGraph(knowledgePath, mode, conceptId, targetId, hops, limit, refresh, knowledgeRootId);
     }
 }

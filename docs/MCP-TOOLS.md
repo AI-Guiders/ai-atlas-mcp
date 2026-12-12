@@ -120,5 +120,9 @@ LLM-native pack: when-card procedure из procedures.toml (host-rule analogue; A
 
 Agent-side effectiveness gate: шаг OK iff delta_radius < 0; Bug DoD iff open_hypothesis_count==0. policy continue|ask. Перед promote claim.
 
+### `knowledge_graph`
+
+OKF-граф и валидация бандла knowledge/: mode=validate (OKF + циклы + изоляция контуров) | slice (k-hop окрестность вокруг concept_id) | path (кратчайший путь concept_id → target_id) | mermaid (схема окрестности).
+
 <!-- GENERATED:ToolCatalog END -->
 

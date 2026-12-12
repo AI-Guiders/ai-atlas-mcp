@@ -1101,6 +1101,99 @@ ok
         Assert.Contains("## Определения", rebuilt, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void QueryKnowledgeGraph_ValidateSlicePathMermaid_DetectsCyclesAndContourLeaks()
+    {
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var canon = temp.RootPath;
+        var knowledge = Path.Combine(canon, "knowledge");
+        Directory.CreateDirectory(Path.Combine(knowledge, "public"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "personal"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "adr"));
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "index.md"),
+            "---\nokf_version: \"0.3\"\ntitle: Test Atlas\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "public", "guide.md"),
+            "---\ntype: KB\ntitle: Public Guide\ncontour: o\n---\n\nSee [secret](../personal/note.md).\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "personal", "note.md"),
+            "---\ntype: Note\ntitle: Personal Note\ncontour: u\n---\n\nSee [ADR 001](../adr/001.md).\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "adr", "001.md"),
+            "---\ntype: ADR\ntitle: ADR 001\nsupersedes: adr/002\n---\n\n# 001\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "adr", "002.md"),
+            "---\ntype: ADR\ntitle: ADR 002\nsupersedes: adr/001\n---\n\n# 002\n",
+            Encoding.UTF8);
+
+        var validateJson = storage.QueryKnowledgeGraph(canon, mode: "validate");
+        int initialConcepts;
+        using (var doc = JsonDocument.Parse(validateJson))
+        {
+            Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
+            Assert.True(doc.RootElement.GetProperty("conformant").GetBoolean());
+            Assert.False(doc.RootElement.GetProperty("graph_valid").GetBoolean());
+            initialConcepts = doc.RootElement.GetProperty("concepts").GetInt32();
+            Assert.True(initialConcepts >= 4);
+
+            var issueCodes = doc.RootElement.GetProperty("graph_issues")
+                .EnumerateArray()
+                .Select(x => x.GetProperty("code").GetString())
+                .ToArray();
+            Assert.Contains("OKFG002", issueCodes);
+            Assert.Contains("OKFG003", issueCodes);
+        }
+
+        var sliceJson = storage.QueryKnowledgeGraph(canon, mode: "slice", conceptId: "personal/note", hops: 1);
+        using (var doc = JsonDocument.Parse(sliceJson))
+        {
+            Assert.Equal("hit", doc.RootElement.GetProperty("cache").GetString());
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            var nodeIds = doc.RootElement.GetProperty("nodes")
+                .EnumerateArray()
+                .Select(n => n.GetProperty("id").GetString())
+                .ToArray();
+            Assert.Contains("public/guide", nodeIds);
+            Assert.Contains("adr/001", nodeIds);
+        }
+
+        var pathJson = storage.QueryKnowledgeGraph(canon, mode: "path", conceptId: "public/guide", targetId: "adr/001");
+        using (var doc = JsonDocument.Parse(pathJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("found").GetBoolean());
+            Assert.Equal(2, doc.RootElement.GetProperty("length").GetInt32());
+        }
+
+        var mermaidJson = storage.QueryKnowledgeGraph(canon, mode: "mermaid", conceptId: "personal/note", hops: 1);
+        using (var doc = JsonDocument.Parse(mermaidJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            var mermaid = doc.RootElement.GetProperty("mermaid").GetString();
+            Assert.Contains("flowchart LR", mermaid, StringComparison.Ordinal);
+            Assert.Contains("public/guide", mermaid, StringComparison.Ordinal);
+        }
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "adr", "003.md"),
+            "---\ntype: ADR\ntitle: ADR 003\n---\n\n# 003\n",
+            Encoding.UTF8);
+
+        var afterNewFile = storage.QueryKnowledgeGraph(canon, mode: "validate");
+        using (var doc = JsonDocument.Parse(afterNewFile))
+        {
+            Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
+            Assert.Equal(initialConcepts + 1, doc.RootElement.GetProperty("concepts").GetInt32());
+        }
+    }
+
     private sealed class TempWorkspace : IDisposable
     {
         private TempWorkspace(string rootPath, string workspacePath, string notesFilePath)

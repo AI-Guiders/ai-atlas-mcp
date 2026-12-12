@@ -1243,6 +1243,11 @@ ok
             ## Essence
 
             Address decisions by domain, object, and decision slug.
+
+            - Bullet 1
+            - Bullet 2
+
+            ## Next
             """;
 
         var writeJson = handlers.Handle("write_knowledge_file", new Dictionary<string, JsonElement>
@@ -1310,6 +1315,8 @@ ok
         });
         Assert.Contains("## Essence", sectionText, StringComparison.Ordinal);
         Assert.Contains("Address decisions by domain", sectionText, StringComparison.Ordinal);
+        Assert.Contains("- Bullet 2", sectionText, StringComparison.Ordinal);
+        Assert.DoesNotContain("## Next", sectionText, StringComparison.Ordinal);
 
         var pathJson = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
         {

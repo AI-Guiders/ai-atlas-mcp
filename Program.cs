@@ -74,7 +74,7 @@ var options = new McpServerOptions
             try
             {
                 var text = handlers.Handle(name, args);
-                var isError = handlers.IsWriteLikeTool(name) && text != "OK" && !text.StartsWith("NO_CHANGES", StringComparison.Ordinal);
+                var isError = handlers.IsWriteError(name, text);
                 AgentNotesToolCallRingBuffer.Record(name, args, text, isError, sw.ElapsedMilliseconds);
 
                 return ValueTask.FromResult(new CallToolResult

@@ -1263,6 +1263,9 @@ ok
             Assert.True(doc.RootElement.GetProperty("validation").GetProperty("ok").GetBoolean());
             Assert.Equal(0, doc.RootElement.GetProperty("validation").GetProperty("okf_errors").GetInt32());
         }
+        Assert.False(handlers.IsWriteError("write_knowledge_file", writeJson));
+        Assert.False(handlers.IsWriteError("write_knowledge_file", "OK"));
+        Assert.True(handlers.IsWriteError("write_knowledge_file", "{\"ok\":false}"));
 
         var listJson = handlers.Handle("list_knowledge_files", new Dictionary<string, JsonElement>
         {

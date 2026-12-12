@@ -25,6 +25,31 @@ public sealed class ToolHandlers
             "delete_knowledge_section" or
             "delete_knowledge_file";
 
+    public bool IsWriteError(string name, string text)
+    {
+        if (!IsWriteLikeTool(name))
+            return false;
+        if (text == "OK" || text.StartsWith("NO_CHANGES", StringComparison.Ordinal))
+            return false;
+        if (text.StartsWith("{", StringComparison.Ordinal))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(text);
+                if (doc.RootElement.TryGetProperty("ok", out var okProp)
+                    && okProp.ValueKind is JsonValueKind.True)
+                {
+                    return false;
+                }
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        return true;
+    }
+
     public string Handle(string toolName, IReadOnlyDictionary<string, JsonElement> args) =>
         toolName switch
         {

@@ -50,8 +50,6 @@ public sealed class ToolHandlers
             "delete_knowledge_file" => DeleteKnowledgeFile(args),
             "read_knowledge_file" => ReadKnowledgeFile(args),
             "list_knowledge_files" => ListKnowledgeFiles(args),
-            "knowledge_tags" => KnowledgeTags(args),
-            "knowledge_graph" => KnowledgeGraph(args),
             "get_definition" => GetDefinition(args),
             "list_pack" => ListPack(args),
             "get_process" => GetProcess(args),
@@ -215,7 +213,8 @@ public sealed class ToolHandlers
         var filePath = ToolArgs.RequiredString(args, "file_path");
         var content = ToolArgs.RequiredString(args, "content");
         var allowShrink = ToolArgs.GetBoolOrDefault(args, "allow_shrink", false);
-        return _storage.WriteKnowledgeFile(knowledgePath, filePath, content, knowledgeRootId, allowShrink);
+        _ = _storage.WriteKnowledgeFile(knowledgePath, filePath, content, knowledgeRootId, allowShrink);
+        return _storage.ValidateKnowledgeFile(knowledgePath, filePath, knowledgeRootId);
     }
 
     private string AppendKnowledgeFile(IReadOnlyDictionary<string, JsonElement> args)
@@ -224,7 +223,8 @@ public sealed class ToolHandlers
         var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
         var filePath = ToolArgs.RequiredString(args, "file_path");
         var content = ToolArgs.RequiredString(args, "content");
-        return _storage.AppendKnowledgeFile(knowledgePath, filePath, content, knowledgeRootId);
+        _ = _storage.AppendKnowledgeFile(knowledgePath, filePath, content, knowledgeRootId);
+        return _storage.ValidateKnowledgeFile(knowledgePath, filePath, knowledgeRootId);
     }
 
     private string UpsertKnowledgeSection(IReadOnlyDictionary<string, JsonElement> args)
@@ -236,7 +236,8 @@ public sealed class ToolHandlers
         var content = ToolArgs.RequiredString(args, "content");
         if (!ToolArgs.IsValidSectionId(sectionId))
             throw new ArgumentException("section_id must match ^[A-Za-z0-9._-]+$.");
-        return _storage.UpsertKnowledgeSection(knowledgePath, filePath, sectionId, content, knowledgeRootId);
+        _ = _storage.UpsertKnowledgeSection(knowledgePath, filePath, sectionId, content, knowledgeRootId);
+        return _storage.ValidateKnowledgeFile(knowledgePath, filePath, knowledgeRootId);
     }
 
     private string DeleteKnowledgeSection(IReadOnlyDictionary<string, JsonElement> args)
@@ -263,11 +264,19 @@ public sealed class ToolHandlers
         var knowledgePath = ToolArgs.OptionalKnowledgePath(args);
         var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
         var filePath = ToolArgs.RequiredString(args, "file_path");
-        var mode = ToolArgs.OptionalString(args, "mode");
-        if (string.Equals(mode, "outline", StringComparison.OrdinalIgnoreCase))
+        var mode = (ToolArgs.OptionalString(args, "mode") ?? "full").Trim().ToLowerInvariant();
+        if (mode == "outline")
         {
             var previewLines = ToolArgs.OptionalClampedInt(args, "preview_lines", 1, 40) ?? 5;
             return _storage.OutlineKnowledgeFile(knowledgePath, filePath, previewLines, knowledgeRootId);
+        }
+
+        if (mode is "slice" or "path" or "mermaid")
+        {
+            var hops = ToolArgs.GetIntOrDefault(args, "hops", 1, 1, 4);
+            var limit = ToolArgs.GetIntOrDefault(args, "limit", 100, 1, 500);
+            var targetPath = ToolArgs.OptionalString(args, "target_path");
+            return _storage.QueryKnowledgeGraph(knowledgePath, mode, filePath, targetPath, hops, limit, refresh: false, knowledgeRootId);
         }
 
         // offset: first line to return, 1-based (like an editor). limit: max lines; 0 = empty; absent = to EOF.
@@ -285,32 +294,24 @@ public sealed class ToolHandlers
         var knowledgePath = ToolArgs.OptionalKnowledgePath(args);
         var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
         var subdir = ToolArgs.OptionalString(args, "subdir");
-        return _storage.ListKnowledgeFiles(knowledgePath, subdir, knowledgeRootId);
-    }
-
-    private string KnowledgeTags(IReadOnlyDictionary<string, JsonElement> args)
-    {
-        var knowledgePath = ToolArgs.OptionalKnowledgePath(args);
-        var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
-        var subdir = ToolArgs.OptionalString(args, "subdir");
-        var tag = ToolArgs.OptionalString(args, "tag");
-        var query = ToolArgs.OptionalString(args, "query");
-        var mode = ToolArgs.OptionalString(args, "mode");
-        var limit = ToolArgs.GetIntOrDefault(args, "limit", 50, 1, 500);
-        var ssotOnly = ToolArgs.GetBoolOrDefault(args, "ssot_only", false);
-        var includeRelated = ToolArgs.GetBoolOrDefault(args, "include_related", true);
-        var refresh = ToolArgs.GetBoolOrDefault(args, "refresh", false);
-        return _storage.QueryKnowledgeTags(
+        var type = ToolArgs.OptionalString(args, "type");
+        var status = ToolArgs.OptionalString(args, "status");
+        var contour = ToolArgs.OptionalString(args, "contour");
+        var world = ToolArgs.OptionalString(args, "world");
+        var layer = ToolArgs.OptionalString(args, "layer");
+        var validate = ToolArgs.GetBoolOrDefault(args, "validate", false);
+        var limit = ToolArgs.GetIntOrDefault(args, "limit", 200, 1, 500);
+        return _storage.ListKnowledgeFiles(
             knowledgePath,
-            tag,
             subdir,
             knowledgeRootId,
-            limit,
-            mode,
-            query,
-            ssotOnly,
-            includeRelated,
-            refresh);
+            type,
+            status,
+            contour,
+            world,
+            layer,
+            validate,
+            limit);
     }
 
     private string GetDefinition(IReadOnlyDictionary<string, JsonElement> args)
@@ -370,18 +371,5 @@ public sealed class ToolHandlers
             openCount = oi;
         var claim = ToolArgs.OptionalString(args, "claim");
         return _storage.RadiusGateCheck(delta, openCount, claim);
-    }
-
-    private string KnowledgeGraph(IReadOnlyDictionary<string, JsonElement> args)
-    {
-        var knowledgePath = ToolArgs.OptionalKnowledgePath(args);
-        var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
-        var mode = ToolArgs.OptionalString(args, "mode") ?? "validate";
-        var conceptId = ToolArgs.OptionalString(args, "concept_id");
-        var targetId = ToolArgs.OptionalString(args, "target_id");
-        var hops = ToolArgs.GetIntOrDefault(args, "hops", 1, 1, 4);
-        var limit = ToolArgs.GetIntOrDefault(args, "limit", 100, 1, 500);
-        var refresh = ToolArgs.GetBoolOrDefault(args, "refresh", false);
-        return _storage.QueryKnowledgeGraph(knowledgePath, mode, conceptId, targetId, hops, limit, refresh, knowledgeRootId);
     }
 }

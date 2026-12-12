@@ -336,7 +336,7 @@ public static class ToolCatalog
         new()
         {
             Name = "read_knowledge_file",
-            Description = "Прочитать файл из knowledge/. mode=full (по умолчанию): текст или offset/limit. mode=outline: JSON TOC (section_ids + preview; preferred meta|summary) без полного дампа. Корень: knowledge_path / knowledge_root_id / primary. Длинные playbook — сначала outline, потом точечный full.",
+            Description = "Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).",
             InputSchema = Schema(new
             {
                 type = "object",
@@ -344,11 +344,13 @@ public static class ToolCatalog
                 {
                     knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config. Не задавать вместе с knowledge_root_id." },
                     knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]] (напр. group). Чтение — любой корень; запись — только primary (user)." },
-                    file_path = new { type = "string", description = "Относительный путь внутри knowledge/, например kb-music-theory-fundamentals-v1.md." },
-                    mode = new { type = "string", description = "Опционально. full (default) | outline. outline игнорирует offset/limit." },
+                    file_path = new { type = "string", description = "Относительный путь внутри knowledge/ (или Concept ID для slice/path/mermaid), например ideas/architecture/dod-unnumbered-decisions.md." },
+                    mode = new { type = "string", description = "Опционально: full (default) | outline | slice | path | mermaid." },
+                    target_path = new { type = "string", description = "Целевой путь/Concept ID для mode=path." },
+                    hops = new { type = "integer", description = "Глубина окрестности для mode=slice|mermaid (1–4, default 1)." },
                     preview_lines = new { type = "integer", description = "Только mode=outline: строк превью на секцию (1–40, default 5)." },
                     offset = new { type = "integer", description = "Опционально (mode=full). Номер первой возвращаемой строки, нумерация с 1. Без offset и limit — весь файл." },
-                    limit = new { type = "integer", description = "Опционально (mode=full). Максимум строк в ответе (после offset). 0 = пусто. Без limit — до конца файла." }
+                    limit = new { type = "integer", description = "Опционально: максимум строк (mode=full) или элементов графа (mode=slice, 1–500)." }
                 },
                 required = new[] { "file_path" }
             })
@@ -356,23 +358,7 @@ public static class ToolCatalog
         new()
         {
             Name = "list_knowledge_files",
-            Description = "Список файлов в каталоге knowledge/ (без .revisions). Опционально subdir — подкаталог (например work). Возвращает path, size_bytes, modified_utc.",
-            InputSchema = Schema(new
-            {
-                type = "object",
-                properties = new
-                {
-                    knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config. Не задавать вместе с knowledge_root_id." },
-                    knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]] (напр. group). Чтение — любой корень; запись — только primary (user)." },
-                    subdir = new { type = "string", description = "Подкаталог внутри knowledge/ (пусто = весь knowledge/). Например work." }
-                },
-                required = Array.Empty<string>()
-            })
-        },
-        new()
-        {
-            Name = "knowledge_tags",
-            Description = "Canon-map MLP: индекс **Tags:** в knowledge/**/*.md. mode=inventory|lookup|explain|resolve|aliases (auto: без query→inventory, с→lookup). tag/query — #adcm или фраза («ничего о нас без нас»→#equal-standing). #ssot первыми; explain даёт preview+related. Cache+mtime. Playbook: playbook-kb-topic-hashtags-v1.",
+            Description = "Каталог концептов и файлов в knowledge/ на базе типизированного графа OKF. Поддерживает фильтрацию по type (Idea, ADR, KB, Template, ...), status, contour, world, layer, subdir и полную валидацию бандла (validate=true).",
             InputSchema = Schema(new
             {
                 type = "object",
@@ -380,14 +366,14 @@ public static class ToolCatalog
                 {
                     knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config. Не задавать вместе с knowledge_root_id." },
                     knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]] (напр. group)." },
-                    subdir = new { type = "string", description = "Подкаталог внутри knowledge/ (пусто = весь knowledge/)." },
-                    mode = new { type = "string", description = "inventory | lookup | explain | resolve | aliases | auto (default)." },
-                    tag = new { type = "string", description = "Тема/роль: adcm или #adcm. Синоним query для точного тега." },
-                    query = new { type = "string", description = "Тег или NL/alias-фраза (resolve/explain/lookup). Если задан — перекрывает tag." },
-                    ssot_only = new { type = "boolean", description = "Только hits с #ssot (lookup/explain)." },
-                    include_related = new { type = "boolean", description = "Co-occurrence related topics (default true)." },
-                    refresh = new { type = "boolean", description = "Принудительно пересобрать кэш индекса." },
-                    limit = new { type = "integer", description = "Макс. тегов/hits/aliases. 1–500, default 50." }
+                    subdir = new { type = "string", description = "Подкаталог внутри knowledge/ (пусто = весь knowledge/, '.' = только корневые hub-файлы)." },
+                    type = new { type = "string", description = "Фильтр по типу концепта OKF: Idea | ADR | KB | Knowledge Card | Note | Template | Index | Metric." },
+                    status = new { type = "string", description = "Фильтр по статусу: stable | draft | deprecated." },
+                    contour = new { type = "string", description = "Фильтр по контуру: u | u-human | u-ai | g | o." },
+                    world = new { type = "string", description = "Фильтр по миру (напр. architecture или software.dotnet-csharp)." },
+                    layer = new { type = "string", description = "Фильтр по слою: hot-stub | l1 | on-demand." },
+                    validate = new { type = "boolean", description = "true — добавить отчёт валидации OKF, графа и изоляции контуров." },
+                    limit = new { type = "integer", description = "Максимум записей при типизированной выборке (1–500, default 200)." }
                 },
                 required = Array.Empty<string>()
             })
@@ -481,27 +467,6 @@ public static class ToolCatalog
                     claim = new { type = "string", description = "Опционально: текст claim/гипотезы для аудита." }
                 },
                 required = new[] { "delta_radius" }
-            })
-        },
-        new()
-        {
-            Name = "knowledge_graph",
-            Description = "OKF-граф и валидация бандла knowledge/: mode=validate (OKF + циклы + изоляция контуров) | slice (k-hop окрестность вокруг concept_id) | path (кратчайший путь concept_id → target_id) | mermaid (схема окрестности).",
-            InputSchema = Schema(new
-            {
-                type = "object",
-                properties = new
-                {
-                    knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config." },
-                    knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]]." },
-                    mode = new { type = "string", description = "validate (default) | slice | path | mermaid." },
-                    concept_id = new { type = "string", description = "Concept ID (например adr/028-okf-native-sources-sharpyaml-markdig); обязателен для slice/path/mermaid." },
-                    target_id = new { type = "string", description = "Целевой Concept ID для mode=path." },
-                    hops = new { type = "integer", description = "Глубина окрестности для slice/mermaid (1–4, default 1)." },
-                    limit = new { type = "integer", description = "Максимум элементов в ответе (1–500, default 100)." },
-                    refresh = new { type = "boolean", description = "Принудительно пересобрать кэш графа." }
-                },
-                required = Array.Empty<string>()
             })
         }
     ];

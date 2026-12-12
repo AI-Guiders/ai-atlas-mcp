@@ -90,15 +90,11 @@ LEGACY (ADR-027): откатить заметки к ревизии из .revisi
 
 ### `read_knowledge_file`
 
-Прочитать файл из knowledge/. mode=full (по умолчанию): текст или offset/limit. mode=outline: JSON TOC (section_ids + preview; preferred meta|summary) без полного дампа. Корень: knowledge_path / knowledge_root_id / primary. Длинные playbook — сначала outline, потом точечный full.
+Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).
 
 ### `list_knowledge_files`
 
-Список файлов в каталоге knowledge/ (без .revisions). Опционально subdir — подкаталог (например work). Возвращает path, size_bytes, modified_utc.
-
-### `knowledge_tags`
-
-Canon-map MLP: индекс **Tags:** в knowledge/**/*.md. mode=inventory|lookup|explain|resolve|aliases (auto: без query→inventory, с→lookup). tag/query — #adcm или фраза («ничего о нас без нас»→#equal-standing). #ssot первыми; explain даёт preview+related. Cache+mtime. Playbook: playbook-kb-topic-hashtags-v1.
+Каталог концептов и файлов в knowledge/ на базе типизированного графа OKF. Поддерживает фильтрацию по type (Idea, ADR, KB, Template, ...), status, contour, world, layer, subdir и полную валидацию бандла (validate=true).
 
 ### `get_definition`
 
@@ -119,10 +115,6 @@ LLM-native pack: when-card procedure из procedures.toml (host-rule analogue; A
 ### `radius_gate_check`
 
 Agent-side effectiveness gate: шаг OK iff delta_radius < 0; Bug DoD iff open_hypothesis_count==0. policy continue|ask. Перед promote claim.
-
-### `knowledge_graph`
-
-OKF-граф и валидация бандла knowledge/: mode=validate (OKF + циклы + изоляция контуров) | slice (k-hop окрестность вокруг concept_id) | path (кратчайший путь concept_id → target_id) | mermaid (схема окрестности).
 
 <!-- GENERATED:ToolCatalog END -->
 

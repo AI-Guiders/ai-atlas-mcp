@@ -257,7 +257,7 @@ public sealed class NotesStorageTests
     }
 
     [Fact]
-    public void Knowledge_WriteRead_WithExplicitCanonPath()
+    public void Knowledge_WriteRead_WithExplicitKnowledgeRootPath()
     {
         using var root = LocalSettingsLoaderTests.TempKnowledgeRoot.Create();
         using var runtime = AgentNotesTestToml.InstallForRoot(root.Path);
@@ -896,23 +896,23 @@ ok
         using var temp = TempWorkspace.Create();
         using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
         var storage = new NotesStorage();
-        var canon = temp.RootPath;
-        var ops = Path.Combine(canon, "knowledge", "domains", "agent-operations");
+        var bundleRoot = temp.RootPath;
+        var ops = Path.Combine(bundleRoot, "knowledge", "domains", "agent-operations");
         Directory.CreateDirectory(ops);
         File.WriteAllText(Path.Combine(ops, "playbook-a.md"), "---\ntype: Playbook\ntags: [adcm, ssot, playbook]\n---\n\n# A\n", Encoding.UTF8);
         File.WriteAllText(Path.Combine(ops, "note-b.md"), "---\ntype: Note\ntags: [adcm, research, note]\n---\n\n# B\n", Encoding.UTF8);
-        var scratch = Path.Combine(canon, "knowledge", "work", "projects", "x", "scratch");
+        var scratch = Path.Combine(bundleRoot, "knowledge", "work", "projects", "x", "scratch");
         Directory.CreateDirectory(scratch);
         File.WriteAllText(Path.Combine(scratch, "c.md"), "---\ntype: Note\ntags: [adcm]\n---\n\n\n", Encoding.UTF8);
 
-        var json = storage.QueryKnowledgeTags(canon, "adcm");
+        var json = storage.QueryKnowledgeTags(bundleRoot, "adcm");
         using var doc = JsonDocument.Parse(json);
         Assert.Equal(2, doc.RootElement.GetProperty("total").GetInt32());
         var hits = doc.RootElement.GetProperty("hits").EnumerateArray().ToArray();
         Assert.True(hits[0].GetProperty("ssot").GetBoolean());
         Assert.Contains("playbook-a.md", hits[0].GetProperty("path").GetString(), StringComparison.Ordinal);
 
-        var inv = storage.QueryKnowledgeTags(canon, tag: null, limit: 20);
+        var inv = storage.QueryKnowledgeTags(bundleRoot, tag: null, limit: 20);
         using var invDoc = JsonDocument.Parse(inv);
         Assert.Equal("inventory", invDoc.RootElement.GetProperty("mode").GetString());
         Assert.True(invDoc.RootElement.GetProperty("tagged_files").GetInt32() >= 2);
@@ -925,8 +925,8 @@ ok
         using var temp = TempWorkspace.Create();
         using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
         var storage = new NotesStorage();
-        var canon = temp.RootPath;
-        var ops = Path.Combine(canon, "knowledge", "domains", "agent-operations");
+        var bundleRoot = temp.RootPath;
+        var ops = Path.Combine(bundleRoot, "knowledge", "domains", "agent-operations");
         Directory.CreateDirectory(ops);
         File.WriteAllText(
             Path.Combine(ops, "playbook-eq.md"),
@@ -938,7 +938,7 @@ ok
             Encoding.UTF8);
 
         var resolve = storage.QueryKnowledgeTags(
-            canon,
+            bundleRoot,
             mode: "resolve",
             query: "ничего о нас без нас");
         using (var doc = JsonDocument.Parse(resolve))
@@ -948,7 +948,7 @@ ok
         }
 
         var explain = storage.QueryKnowledgeTags(
-            canon,
+            bundleRoot,
             mode: "explain",
             query: "nothing about us without us",
             includeRelated: true);
@@ -961,11 +961,11 @@ ok
             Assert.True(doc.RootElement.GetProperty("related").GetArrayLength() >= 1);
         }
 
-        var miss = storage.QueryKnowledgeTags(canon, tag: "equal-standing", refresh: true);
+        var miss = storage.QueryKnowledgeTags(bundleRoot, tag: "equal-standing", refresh: true);
         using (var doc = JsonDocument.Parse(miss))
             Assert.Equal("refresh", doc.RootElement.GetProperty("cache").GetString());
 
-        var hit = storage.QueryKnowledgeTags(canon, tag: "equal-standing");
+        var hit = storage.QueryKnowledgeTags(bundleRoot, tag: "equal-standing");
         using (var doc = JsonDocument.Parse(hit))
         {
             Assert.Equal("hit", doc.RootElement.GetProperty("cache").GetString());
@@ -973,10 +973,10 @@ ok
             Assert.True(doc.RootElement.GetProperty("hits")[0].GetProperty("ssot").GetBoolean());
         }
 
-        storage.WriteKnowledgeFile(canon, "domains/agent-operations/playbook-eq.md",
+        storage.WriteKnowledgeFile(bundleRoot, "domains/agent-operations/playbook-eq.md",
             "---\ntype: Playbook\ntags: [equal-standing, ssot, playbook]\n---\n\n# Equal\n\nUpdated preview.\n",
             allowShrink: true);
-        var afterWrite = storage.QueryKnowledgeTags(canon, mode: "explain", tag: "equal-standing");
+        var afterWrite = storage.QueryKnowledgeTags(bundleRoot, mode: "explain", tag: "equal-standing");
         using (var doc = JsonDocument.Parse(afterWrite))
         {
             Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
@@ -1000,8 +1000,8 @@ ok
         using var temp = TempWorkspace.Create();
         using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
         var storage = new NotesStorage();
-        var canon = temp.RootPath;
-        var cardPath = Path.Combine(canon, "knowledge", "worlds", "demo");
+        var bundleRoot = temp.RootPath;
+        var cardPath = Path.Combine(bundleRoot, "knowledge", "worlds", "demo");
         Directory.CreateDirectory(cardPath);
         var md =
             """
@@ -1028,7 +1028,7 @@ ok
             """;
         File.WriteAllText(Path.Combine(cardPath, "kb-demo.md"), md, Encoding.UTF8);
 
-        var outlineJson = storage.OutlineKnowledgeFile(canon, "worlds/demo/kb-demo.md", previewLines: 3);
+        var outlineJson = storage.OutlineKnowledgeFile(bundleRoot, "worlds/demo/kb-demo.md", previewLines: 3);
         using var doc = JsonDocument.Parse(outlineJson);
         Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
         Assert.False(doc.RootElement.GetProperty("has_section_markers").GetBoolean());
@@ -1107,8 +1107,8 @@ ok
         using var temp = TempWorkspace.Create();
         using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
         var storage = new NotesStorage();
-        var canon = temp.RootPath;
-        var knowledge = Path.Combine(canon, "knowledge");
+        var bundleRoot = temp.RootPath;
+        var knowledge = Path.Combine(bundleRoot, "knowledge");
         Directory.CreateDirectory(Path.Combine(knowledge, "public"));
         Directory.CreateDirectory(Path.Combine(knowledge, "personal"));
         Directory.CreateDirectory(Path.Combine(knowledge, "adr"));
@@ -1134,7 +1134,7 @@ ok
             "---\ntype: ADR\ntitle: ADR 002\nsupersedes: adr/001\n---\n\n# 002\n",
             Encoding.UTF8);
 
-        var validateJson = storage.QueryKnowledgeGraph(canon, mode: "validate");
+        var validateJson = storage.QueryKnowledgeGraph(bundleRoot, mode: "validate");
         int initialConcepts;
         using (var doc = JsonDocument.Parse(validateJson))
         {
@@ -1152,7 +1152,7 @@ ok
             Assert.Contains("OKFG003", issueCodes);
         }
 
-        var sliceJson = storage.QueryKnowledgeGraph(canon, mode: "slice", conceptId: "personal/note", hops: 1);
+        var sliceJson = storage.QueryKnowledgeGraph(bundleRoot, mode: "slice", conceptId: "personal/note", hops: 1);
         using (var doc = JsonDocument.Parse(sliceJson))
         {
             Assert.Equal("hit", doc.RootElement.GetProperty("cache").GetString());
@@ -1165,14 +1165,14 @@ ok
             Assert.Contains("adr/001", nodeIds);
         }
 
-        var pathJson = storage.QueryKnowledgeGraph(canon, mode: "path", conceptId: "public/guide", targetId: "adr/001");
+        var pathJson = storage.QueryKnowledgeGraph(bundleRoot, mode: "path", conceptId: "public/guide", targetId: "adr/001");
         using (var doc = JsonDocument.Parse(pathJson))
         {
             Assert.True(doc.RootElement.GetProperty("found").GetBoolean());
             Assert.Equal(2, doc.RootElement.GetProperty("length").GetInt32());
         }
 
-        var mermaidJson = storage.QueryKnowledgeGraph(canon, mode: "mermaid", conceptId: "personal/note", hops: 1);
+        var mermaidJson = storage.QueryKnowledgeGraph(bundleRoot, mode: "mermaid", conceptId: "personal/note", hops: 1);
         using (var doc = JsonDocument.Parse(mermaidJson))
         {
             Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
@@ -1186,11 +1186,121 @@ ok
             "---\ntype: ADR\ntitle: ADR 003\n---\n\n# 003\n",
             Encoding.UTF8);
 
-        var afterNewFile = storage.QueryKnowledgeGraph(canon, mode: "validate");
+        var afterNewFile = storage.QueryKnowledgeGraph(bundleRoot, mode: "validate");
         using (var doc = JsonDocument.Parse(afterNewFile))
         {
             Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
             Assert.Equal(initialConcepts + 1, doc.RootElement.GetProperty("concepts").GetInt32());
+        }
+    }
+
+    [Fact]
+    public void TypedGraphTools_ListFilterReadOutlineSlicePathAndWriteValidate_WorkWithoutSeparateGraphOrTagTools()
+    {
+        var toolNames = ToolCatalog.Build().Select(t => t.Name).ToArray();
+        Assert.DoesNotContain("knowledge_graph", toolNames);
+        Assert.DoesNotContain("knowledge_tags", toolNames);
+
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var handlers = new ToolHandlers(storage);
+        var bundleRoot = temp.RootPath;
+        var knowledge = Path.Combine(bundleRoot, "knowledge");
+        Directory.CreateDirectory(Path.Combine(knowledge, "templates", "meta"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "ideas", "architecture"));
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "index.md"),
+            "---\nokf_version: \"0.3\"\ntitle: Typed Atlas\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "templates", "meta", "template-adr.md"),
+            "---\ntype: Template\ntitle: ADR v2\nstatus: stable\ncontour: o\n---\n\n# ADR v2\n",
+            Encoding.UTF8);
+
+        var ideaContent =
+            """
+            ---
+            type: Idea
+            title: DOD without numbers
+            status: stable
+            contour: o
+            world: architecture
+            layer: on-demand
+            implementations:
+              - target: guiders
+                path: /templates/meta/template-adr.md
+              - target: mathics3
+                path: https://github.com/Mathics3/Mathics3-scanner/pull/186
+            ---
+
+            # DOD
+            """;
+
+        var writeJson = handlers.Handle("write_knowledge_file", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["file_path"] = JsonSerializer.SerializeToElement("ideas/architecture/dod.md"),
+            ["content"] = JsonSerializer.SerializeToElement(ideaContent),
+        });
+        using (var doc = JsonDocument.Parse(writeJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+            Assert.Equal("OK", doc.RootElement.GetProperty("status").GetString());
+            Assert.True(doc.RootElement.GetProperty("validation").GetProperty("ok").GetBoolean());
+            Assert.Equal(0, doc.RootElement.GetProperty("validation").GetProperty("okf_errors").GetInt32());
+        }
+
+        var listJson = handlers.Handle("list_knowledge_files", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["type"] = JsonSerializer.SerializeToElement("Idea"),
+            ["world"] = JsonSerializer.SerializeToElement("architecture"),
+            ["contour"] = JsonSerializer.SerializeToElement("o"),
+            ["layer"] = JsonSerializer.SerializeToElement("on-demand"),
+            ["status"] = JsonSerializer.SerializeToElement("stable"),
+            ["validate"] = JsonSerializer.SerializeToElement(true),
+        });
+        using (var doc = JsonDocument.Parse(listJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("typed").GetBoolean());
+            Assert.Equal(1, doc.RootElement.GetProperty("total").GetInt32());
+            var first = doc.RootElement.GetProperty("files")[0];
+            Assert.Equal("Idea", first.GetProperty("type").GetString());
+            Assert.Equal("ideas/architecture/dod", first.GetProperty("id").GetString());
+            Assert.Equal(2, first.GetProperty("out_degree").GetInt32());
+            Assert.True(doc.RootElement.GetProperty("validation").GetProperty("graph_valid").GetBoolean());
+        }
+
+        var outlineJson = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["file_path"] = JsonSerializer.SerializeToElement("ideas/architecture/dod.md"),
+            ["mode"] = JsonSerializer.SerializeToElement("outline"),
+        });
+        using (var doc = JsonDocument.Parse(outlineJson))
+        {
+            var fm = doc.RootElement.GetProperty("frontmatter");
+            Assert.Equal("Idea", fm.GetProperty("type").GetString());
+            Assert.Equal("architecture", fm.GetProperty("world").GetString());
+            var outgoing = doc.RootElement.GetProperty("graph").GetProperty("outgoing").EnumerateArray().ToArray();
+            Assert.Equal(2, outgoing.Length);
+            Assert.Contains(outgoing, e => e.GetProperty("kind").GetString() == "Implementation" && e.GetProperty("to").GetString() == "templates/meta/template-adr");
+            Assert.Contains(outgoing, e => e.GetProperty("kind").GetString() == "Implementation" && e.GetProperty("to").GetString() == "https://github.com/Mathics3/Mathics3-scanner/pull/186");
+        }
+
+        var pathJson = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["file_path"] = JsonSerializer.SerializeToElement("ideas/architecture/dod.md"),
+            ["mode"] = JsonSerializer.SerializeToElement("path"),
+            ["target_path"] = JsonSerializer.SerializeToElement("templates/meta/template-adr.md"),
+        });
+        using (var doc = JsonDocument.Parse(pathJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("found").GetBoolean());
+            Assert.Equal(1, doc.RootElement.GetProperty("length").GetInt32());
         }
     }
 

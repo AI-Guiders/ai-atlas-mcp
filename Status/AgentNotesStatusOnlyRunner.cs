@@ -1,4 +1,5 @@
 using AgentNotes.Core;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AgentNotesMcp.Status;
 
@@ -21,7 +22,10 @@ internal static class AgentNotesStatusOnlyRunner
             return AgentNotesBootstrap.ExitInvalidConfig;
         }
 
-        var storage = new NotesStorage();
+        using var serviceProvider = new ServiceCollection()
+            .AddAgentNotesCore(localSettings)
+            .BuildServiceProvider();
+        var storage = serviceProvider.GetRequiredService<NotesStorage>();
         var startedAt = DateTimeOffset.UtcNow;
         var (bindHost, bindWarning) = AgentNotesStatusBind.Resolve(localSettings.Status.Bind);
         var plannedUrl = AgentNotesStatusBind.BuildBaseUrl(bindHost, localSettings.Status.Port);

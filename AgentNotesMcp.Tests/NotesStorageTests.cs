@@ -8,26 +8,50 @@ namespace AgentNotesMcp.Tests;
 
 public sealed class NotesStorageTests
 {
-    /// <summary>Must stay in sync with agent-notes <c>knowledge/work/local/scope-alias-map-v1.md</c> (tests seed this file whenever a temp canon root is created).</summary>
-    private const string TestScopeAliasesMd =
-        """
-        current-projects => door-to-singularity
-        dts => door-to-singularity
-        cp => door-to-singularity
-        ptl => portal
-        hrv => harvester
-        """;
-
+    /// <summary>Seeds OKF Project Cards with <c>aliases:</c> and <c>scope:</c> in frontmatter (KB ADR 028 — replaces legacy <c>work/local/scope-alias-map.md</c>).</summary>
     internal static void SeedTestScopeAliasDefaultsForRoot(string canonTreeRoot) =>
         SeedTestScopeAliasDefaults(canonTreeRoot);
 
     private static void SeedTestScopeAliasDefaults(string canonTreeRoot)
     {
-        var local = Path.Combine(canonTreeRoot, "knowledge", "work", "local");
-        Directory.CreateDirectory(local);
-        var path = Path.Combine(local, "scope-alias-map.md");
-        if (!File.Exists(path))
-            File.WriteAllText(path, TestScopeAliasesMd.Trim() + Environment.NewLine, Encoding.UTF8);
+        SeedProjectCard(
+            canonTreeRoot,
+            scope: "door-to-singularity",
+            project: "door-to-singularity",
+            aliasesYaml: "[DTS, CP, current-projects]");
+        SeedProjectCard(
+            canonTreeRoot,
+            scope: "portal",
+            project: "edw-portal",
+            aliasesYaml: "[EDWP, PTL]");
+        SeedProjectCard(
+            canonTreeRoot,
+            scope: "harvester",
+            project: "edw-harvester",
+            aliasesYaml: "[EDWH, HRV]");
+    }
+
+    private static void SeedProjectCard(string canonTreeRoot, string scope, string project, string aliasesYaml)
+    {
+        var dir = Path.Combine(canonTreeRoot, "knowledge", "work", "projects", scope, project);
+        Directory.CreateDirectory(dir);
+        var readme = Path.Combine(dir, "README.md");
+        if (!File.Exists(readme))
+        {
+            var content =
+                $"""
+                ---
+                type: Project Card
+                title: "{project}"
+                project: {project}
+                aliases: {aliasesYaml}
+                scope: {scope}
+                ---
+
+                # {project}
+                """;
+            File.WriteAllText(readme, content + Environment.NewLine, Encoding.UTF8);
+        }
     }
     [Fact]
     public void UpsertSection_CreatesAndUpdatesWithoutDuplicates()
@@ -933,7 +957,7 @@ ok
             Assert.Equal("explain", doc.RootElement.GetProperty("mode").GetString());
             Assert.Equal("cite_ssot", doc.RootElement.GetProperty("policy").GetString());
             Assert.Contains("playbook-eq.md", doc.RootElement.GetProperty("ssot").GetProperty("path").GetString(), StringComparison.Ordinal);
-            Assert.Contains("equal-standing", doc.RootElement.GetProperty("ssot").GetProperty("preview").GetString(), StringComparison.Ordinal);
+            Assert.Contains("Cite L0; do not rewrite.", doc.RootElement.GetProperty("ssot").GetProperty("preview").GetString(), StringComparison.Ordinal);
             Assert.True(doc.RootElement.GetProperty("related").GetArrayLength() >= 1);
         }
 
@@ -956,7 +980,7 @@ ok
         using (var doc = JsonDocument.Parse(afterWrite))
         {
             Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
-            Assert.Contains("equal-standing", doc.RootElement.GetProperty("ssot").GetProperty("preview").GetString(), StringComparison.Ordinal);
+            Assert.Contains("Updated preview.", doc.RootElement.GetProperty("ssot").GetProperty("preview").GetString(), StringComparison.Ordinal);
         }
     }
 
@@ -968,6 +992,113 @@ ok
         Assert.Equal(["adcm", "playbook", "ssot"], tags);
         Assert.Equal(["adcm"], KnowledgeTags.TopicTags(tags));
         Assert.Contains("ssot", KnowledgeTags.RoleTagsOf(tags));
+    }
+
+    [Fact]
+    public void OutlineKnowledgeFile_OkfMarkdownHeadings_ExtractsSectionsAndFrontmatter()
+    {
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var canon = temp.RootPath;
+        var cardPath = Path.Combine(canon, "knowledge", "worlds", "demo");
+        Directory.CreateDirectory(cardPath);
+        var md =
+            """
+            ---
+            type: Knowledge Card
+            title: "Demo OKF Concept"
+            description: "One-line summary from SharpYaml frontmatter."
+            status: stable
+            tags: [demo, okf]
+            ---
+
+            # Demo OKF Concept
+
+            Intro paragraph.
+
+            ## First Section
+
+            Line 1 of first section.
+            Line 2 of first section.
+
+            ## Second Section
+
+            Line 1 of second section.
+            """;
+        File.WriteAllText(Path.Combine(cardPath, "kb-demo.md"), md, Encoding.UTF8);
+
+        var outlineJson = storage.OutlineKnowledgeFile(canon, "worlds/demo/kb-demo.md", previewLines: 3);
+        using var doc = JsonDocument.Parse(outlineJson);
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+        Assert.False(doc.RootElement.GetProperty("has_section_markers").GetBoolean());
+        Assert.Equal("Knowledge Card", doc.RootElement.GetProperty("frontmatter").GetProperty("type").GetString());
+        Assert.Equal("One-line summary from SharpYaml frontmatter.", doc.RootElement.GetProperty("frontmatter").GetProperty("description").GetString());
+
+        var sections = doc.RootElement.GetProperty("sections").EnumerateArray().ToArray();
+        Assert.Equal(3, sections.Length);
+        Assert.Equal("first-section", sections[1].GetProperty("id").GetString());
+        Assert.Equal(2, sections[1].GetProperty("level").GetInt32());
+        Assert.Contains("Line 1 of first section.", sections[1].GetProperty("preview").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ConceptFormatReader_Roundtrip_BuildsMarkdownFromAstAndFrontmatterAndAtlasProfile()
+    {
+        var original =
+            """
+            ---
+            type: KB
+            title: KB taxonomy v1
+            description: '**Статус:** Accepted'
+            tags: [kb, kb-taxonomy, meta, ssot]
+            language: ru-RU
+            contour: g
+            ---
+
+            # KB taxonomy v1
+
+            **Статус:** Accepted
+
+            ## Зачем один файл
+
+            Имена папок сами по себе не объясняют смысл.
+
+            ## Определения
+
+            | Корень | Назначение |
+            |--------|------------|
+            | **`worlds/`** | Крупные контексты |
+            """;
+
+        var reader = OpenKnowledgeFormat.ConceptFormatReader.Default;
+        var doc = reader.Read(original, OpenKnowledgeFormat.ConceptId.Parse("worlds/kb-taxonomy"));
+        Assert.NotNull(doc.Frontmatter);
+
+        var atlasBefore = AgentNotes.Modeling.AtlasProfile.FromDocument(doc);
+        Assert.Equal(AgentNotes.Modeling.Contour.Group, atlasBefore.Contour);
+
+        var updatedDoc = doc.TransformFrontmatter(fm => fm with
+        {
+            Type = "Knowledge Card",
+            Status = "stable"
+        });
+
+        var statusPara = updatedDoc.Ast
+            .OfType<Markdig.Syntax.ParagraphBlock>()
+            .FirstOrDefault(p =>
+                OpenKnowledgeFormat.ConceptDocument.ExtractInlinePlainText(p.Inline)
+                    .StartsWith("Статус:", StringComparison.Ordinal));
+        Assert.NotNull(statusPara);
+        updatedDoc.Ast.Remove(statusPara!);
+
+        var rebuilt = reader.Write(updatedDoc);
+
+        Assert.Contains("type: Knowledge Card", rebuilt, StringComparison.Ordinal);
+        Assert.Contains("status: stable", rebuilt, StringComparison.Ordinal);
+        Assert.Contains("contour: g", rebuilt, StringComparison.Ordinal);
+        Assert.Contains("## Зачем один файл", rebuilt, StringComparison.Ordinal);
+        Assert.Contains("## Определения", rebuilt, StringComparison.Ordinal);
     }
 
     private sealed class TempWorkspace : IDisposable

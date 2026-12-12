@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using AgentNotes.Core;
 using AgentNotesMcp.Status;
+using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -29,7 +30,10 @@ if (gitProblem is not null)
     return 3;
 }
 
-var storage = new NotesStorage();
+using var serviceProvider = new ServiceCollection()
+    .AddAgentNotesCore(localSettings)
+    .BuildServiceProvider();
+var storage = serviceProvider.GetRequiredService<NotesStorage>();
 var handlers = new ToolHandlers(storage);
 var tools = ToolCatalog.Build();
 

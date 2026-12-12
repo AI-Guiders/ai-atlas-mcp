@@ -90,11 +90,11 @@ LEGACY (ADR-027): откатить заметки к ревизии из .revisi
 
 ### `read_knowledge_file`
 
-Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).
+Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. section: извлечь конкретную секцию/заголовок (без угадывания строк). mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).
 
 ### `list_knowledge_files`
 
-Каталог концептов и файлов в knowledge/ на базе типизированного графа OKF. Поддерживает фильтрацию по type (Idea, ADR, KB, Template, ...), status, contour, world, layer, subdir и полную валидацию бандла (validate=true).
+Проекция графа OKF по узлам и связям в knowledge/. Пересекает любые графовые фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query). validate=true добавляет итоги проверки без спама старых предупреждений.
 
 ### `get_definition`
 

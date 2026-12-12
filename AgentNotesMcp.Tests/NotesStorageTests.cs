@@ -1224,10 +1224,13 @@ ok
             ---
             type: Idea
             title: DOD without numbers
+            description: Semantic decision addressing without numeric counters.
             status: stable
             contour: o
-            world: architecture
             layer: on-demand
+            scope: door-to-singularity
+            idea:
+              domain: architecture
             implementations:
               - target: guiders
                 path: /templates/meta/template-adr.md
@@ -1236,6 +1239,10 @@ ok
             ---
 
             # DOD
+
+            ## Essence
+
+            Address decisions by domain, object, and decision slug.
             """;
 
         var writeJson = handlers.Handle("write_knowledge_file", new Dictionary<string, JsonElement>
@@ -1256,10 +1263,14 @@ ok
         {
             ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
             ["type"] = JsonSerializer.SerializeToElement("Idea"),
-            ["world"] = JsonSerializer.SerializeToElement("architecture"),
+            ["domain"] = JsonSerializer.SerializeToElement("architecture"),
             ["contour"] = JsonSerializer.SerializeToElement("o"),
             ["layer"] = JsonSerializer.SerializeToElement("on-demand"),
+            ["scope"] = JsonSerializer.SerializeToElement("door-to-singularity"),
             ["status"] = JsonSerializer.SerializeToElement("stable"),
+            ["edge_kind"] = JsonSerializer.SerializeToElement("Implementation"),
+            ["connected_to"] = JsonSerializer.SerializeToElement("templates/meta/template-adr.md"),
+            ["query"] = JsonSerializer.SerializeToElement("counters"),
             ["validate"] = JsonSerializer.SerializeToElement(true),
         });
         using (var doc = JsonDocument.Parse(listJson))
@@ -1268,9 +1279,11 @@ ok
             Assert.Equal(1, doc.RootElement.GetProperty("total").GetInt32());
             var first = doc.RootElement.GetProperty("files")[0];
             Assert.Equal("Idea", first.GetProperty("type").GetString());
+            Assert.Equal("architecture", first.GetProperty("domain").GetString());
             Assert.Equal("ideas/architecture/dod", first.GetProperty("id").GetString());
             Assert.Equal(2, first.GetProperty("out_degree").GetInt32());
             Assert.True(doc.RootElement.GetProperty("validation").GetProperty("graph_valid").GetBoolean());
+            Assert.Equal(0, doc.RootElement.GetProperty("validation").GetProperty("errors").GetArrayLength());
         }
 
         var outlineJson = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
@@ -1283,12 +1296,20 @@ ok
         {
             var fm = doc.RootElement.GetProperty("frontmatter");
             Assert.Equal("Idea", fm.GetProperty("type").GetString());
-            Assert.Equal("architecture", fm.GetProperty("world").GetString());
             var outgoing = doc.RootElement.GetProperty("graph").GetProperty("outgoing").EnumerateArray().ToArray();
             Assert.Equal(2, outgoing.Length);
             Assert.Contains(outgoing, e => e.GetProperty("kind").GetString() == "Implementation" && e.GetProperty("to").GetString() == "templates/meta/template-adr");
             Assert.Contains(outgoing, e => e.GetProperty("kind").GetString() == "Implementation" && e.GetProperty("to").GetString() == "https://github.com/Mathics3/Mathics3-scanner/pull/186");
         }
+
+        var sectionText = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["file_path"] = JsonSerializer.SerializeToElement("ideas/architecture/dod.md"),
+            ["section"] = JsonSerializer.SerializeToElement("essence"),
+        });
+        Assert.Contains("## Essence", sectionText, StringComparison.Ordinal);
+        Assert.Contains("Address decisions by domain", sectionText, StringComparison.Ordinal);
 
         var pathJson = handlers.Handle("read_knowledge_file", new Dictionary<string, JsonElement>
         {

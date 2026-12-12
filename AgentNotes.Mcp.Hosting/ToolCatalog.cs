@@ -336,7 +336,7 @@ public static class ToolCatalog
         new()
         {
             Name = "read_knowledge_file",
-            Description = "Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).",
+            Description = "Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. section: извлечь конкретную секцию/заголовок (без угадывания строк). mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).",
             InputSchema = Schema(new
             {
                 type = "object",
@@ -346,6 +346,7 @@ public static class ToolCatalog
                     knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]] (напр. group). Чтение — любой корень; запись — только primary (user)." },
                     file_path = new { type = "string", description = "Относительный путь внутри knowledge/ (или Concept ID для slice/path/mermaid), например ideas/architecture/dod-unnumbered-decisions.md." },
                     mode = new { type = "string", description = "Опционально: full (default) | outline | slice | path | mermaid." },
+                    section = new { type = "string", description = "Извлечь конкретную секцию по <!-- section:id --> или id/заголовку Markdown AST из outline (игнорирует offset/limit)." },
                     target_path = new { type = "string", description = "Целевой путь/Concept ID для mode=path." },
                     hops = new { type = "integer", description = "Глубина окрестности для mode=slice|mermaid (1–4, default 1)." },
                     preview_lines = new { type = "integer", description = "Только mode=outline: строк превью на секцию (1–40, default 5)." },
@@ -358,7 +359,7 @@ public static class ToolCatalog
         new()
         {
             Name = "list_knowledge_files",
-            Description = "Каталог концептов и файлов в knowledge/ на базе типизированного графа OKF. Поддерживает фильтрацию по type (Idea, ADR, KB, Template, ...), status, contour, world, layer, subdir и полную валидацию бандла (validate=true).",
+            Description = "Проекция графа OKF по узлам и связям в knowledge/. Пересекает любые графовые фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query). validate=true добавляет итоги проверки без спама старых предупреждений.",
             InputSchema = Schema(new
             {
                 type = "object",
@@ -367,13 +368,22 @@ public static class ToolCatalog
                     knowledge_path = new { type = "string", description = "Корень репозитория knowledge (каталог с подпапкой knowledge/). Опционально: primary из --config. Не задавать вместе с knowledge_root_id." },
                     knowledge_root_id = new { type = "string", description = "Опционально. id из [knowledge.roots] или [[knowledge.read_only]] (напр. group)." },
                     subdir = new { type = "string", description = "Подкаталог внутри knowledge/ (пусто = весь knowledge/, '.' = только корневые hub-файлы)." },
-                    type = new { type = "string", description = "Фильтр по типу концепта OKF: Idea | ADR | KB | Knowledge Card | Note | Template | Index | Metric." },
-                    status = new { type = "string", description = "Фильтр по статусу: stable | draft | deprecated." },
-                    contour = new { type = "string", description = "Фильтр по контуру: u | u-human | u-ai | g | o." },
-                    world = new { type = "string", description = "Фильтр по миру (напр. architecture или software.dotnet-csharp)." },
-                    layer = new { type = "string", description = "Фильтр по слою: hot-stub | l1 | on-demand." },
-                    validate = new { type = "boolean", description = "true — добавить отчёт валидации OKF, графа и изоляции контуров." },
-                    limit = new { type = "integer", description = "Максимум записей при типизированной выборке (1–500, default 200)." }
+                    type = new { type = "string", description = "Тип концепта OKF: Idea | ADR | KB | Knowledge Card | Note | Template | Index | Metric." },
+                    domain = new { type = "string", description = "Домен (domain:, idea.domain или dod.domain), напр. architecture." },
+                    world = new { type = "string", description = "Мир или world.subworld (напр. software или software.dotnet-csharp)." },
+                    contour = new { type = "string", description = "Контур: u | u-human | u-ai | g | o." },
+                    layer = new { type = "string", description = "Слой памяти: hot-stub | l1 | on-demand." },
+                    scope = new { type = "string", description = "Скоуп (напр. door-to-singularity | portal)." },
+                    project = new { type = "string", description = "Проект из frontmatter project:." },
+                    status = new { type = "string", description = "Статус: stable | draft | deprecated." },
+                    trust = new { type = "string", description = "Уровень доверия: unverified | machine-confirmed | human-reviewed." },
+                    epistemic = new { type = "string", description = "Эпистемическая основа: fact | inference | hypothesis | synthesis." },
+                    edge_kind = new { type = "string", description = "Концепты с ребром вида: Implementation | Supersedes | DependsOn | MarkdownLink | RelatedWorld | SourceResource." },
+                    connected_to = new { type = "string", description = "Concept ID или внешний URI, с которым связан узел (входящее или исходящее ребро)." },
+                    query = new { type = "string", description = "Подстрока по id, title и description концепта." },
+                    validate = new { type = "boolean", description = "true — добавить отчёт валидации OKF (ошибки + граф + контуры)." },
+                    include_warnings = new { type = "boolean", description = "true — включить старые предупреждения W* при validate=true (default false)." },
+                    limit = new { type = "integer", description = "Максимум записей при выборке (1–500, default 200)." }
                 },
                 required = Array.Empty<string>()
             })

@@ -279,6 +279,10 @@ public sealed class ToolHandlers
             return _storage.QueryKnowledgeGraph(knowledgePath, mode, filePath, targetPath, hops, limit, refresh: false, knowledgeRootId);
         }
 
+        var section = ToolArgs.OptionalString(args, "section");
+        if (!string.IsNullOrWhiteSpace(section))
+            return _storage.ReadKnowledgeFile(knowledgePath, filePath, knowledgeRootId: knowledgeRootId, section: section);
+
         // offset: first line to return, 1-based (like an editor). limit: max lines; 0 = empty; absent = to EOF.
         var offsetLine = ToolArgs.OptionalClampedInt(args, "offset", 1, 10_000_000);
         var limitLines = ToolArgs.OptionalClampedInt(args, "limit", 0, 10_000_000);
@@ -295,22 +299,40 @@ public sealed class ToolHandlers
         var knowledgeRootId = ToolArgs.OptionalKnowledgeRootId(args);
         var subdir = ToolArgs.OptionalString(args, "subdir");
         var type = ToolArgs.OptionalString(args, "type");
-        var status = ToolArgs.OptionalString(args, "status");
-        var contour = ToolArgs.OptionalString(args, "contour");
+        var domain = ToolArgs.OptionalString(args, "domain");
         var world = ToolArgs.OptionalString(args, "world");
+        var contour = ToolArgs.OptionalString(args, "contour");
         var layer = ToolArgs.OptionalString(args, "layer");
+        var scope = ToolArgs.OptionalString(args, "scope");
+        var project = ToolArgs.OptionalString(args, "project");
+        var status = ToolArgs.OptionalString(args, "status");
+        var trust = ToolArgs.OptionalString(args, "trust");
+        var epistemic = ToolArgs.OptionalString(args, "epistemic");
+        var edgeKind = ToolArgs.OptionalString(args, "edge_kind");
+        var connectedTo = ToolArgs.OptionalString(args, "connected_to");
+        var query = ToolArgs.OptionalString(args, "query");
         var validate = ToolArgs.GetBoolOrDefault(args, "validate", false);
+        var includeWarnings = ToolArgs.GetBoolOrDefault(args, "include_warnings", false);
         var limit = ToolArgs.GetIntOrDefault(args, "limit", 200, 1, 500);
         return _storage.ListKnowledgeFiles(
             knowledgePath,
             subdir,
             knowledgeRootId,
             type,
-            status,
-            contour,
+            domain,
             world,
+            contour,
             layer,
+            scope,
+            project,
+            status,
+            trust,
+            epistemic,
+            edgeKind,
+            connectedTo,
+            query,
             validate,
+            includeWarnings,
             limit);
     }
 

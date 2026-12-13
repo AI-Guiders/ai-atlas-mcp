@@ -2,16 +2,16 @@
 
 **[Model Context Protocol (MCP)](https://modelcontextprotocol.io) Server for Anti-Confabulation Epistemic Guardrails (`L0`), Hot Context Routing (`route_context`), and [Open Knowledge Format (OKF)](https://github.com/open-knowledge-format/open-knowledge-format) Knowledge Bases**
 
-Paired with the public knowledge base **[`AI-Guiders/ai-welcome-atlas`](https://github.com/AI-Guiders/ai-welcome-atlas)**, **AI Atlas MCP** transforms frontier LLMs from fluent text generators into rigorous scientific and engineering peers that verify claims via formal tools (such as the **Lean 4** theorem prover in [`AI-Guiders/scientific-papers`](https://github.com/AI-Guiders/scientific-papers) and [`AI-Guiders/discrete-quantum-mechanics`](https://github.com/AI-Guiders/discrete-quantum-mechanics)) before speaking.
+Paired with the public knowledge base **[`AI-Guiders/ai-welcome-atlas`](https://github.com/AI-Guiders/ai-welcome-atlas)**, **AI Atlas MCP** transforms LLMs from fluent text generators into rigorous engineering and research peers that verify claims via tools and primary sources before speaking.
 
 ---
 
-## Why Scientists & Experimentalists Need `ai-atlas-mcp` + `ai-welcome-atlas`
+## Why Teams & Researchers Use `ai-atlas-mcp` + `ai-welcome-atlas`
 
-Standard LLMs are trained with RLHF to answer rapidly and confidently from parametric weights, which frequently leads to **confabulation** (plausible-sounding unverified equations or hallucinated physical parameters). When connected to **`ai-atlas-mcp`** and **`ai-welcome-atlas`**, the AI agent receives:
-1. **L0 Epistemic Contracts (`epistemic-default-distrust`, `search-before-answer`):** every recalled formula or parameter is treated as an unverified hypothesis until checked by a compiler (`lake build` in Lean 4), script, or primary source with an explicit trace.
+Standard LLMs are trained with RLHF to answer rapidly and confidently from parametric weights, which frequently leads to **confabulation** (plausible-sounding unverified claims). When connected to **`ai-atlas-mcp`** and **`ai-welcome-atlas`**, the AI agent receives:
+1. **L0 Epistemic Contracts (`epistemic-default-distrust`, `search-before-answer`):** every recalled claim is treated as an unverified hypothesis until checked by a compiler, test runner, or primary source with an explicit trace.
 2. **Demand-Driven Context Routing (`route_context`, `read_knowledge_file` with `outline` first):** prevents context-window pollution by loading only the relevant domain cards (`knowledge/worlds/`, `knowledge/domains/`) and operational playbooks.
-3. **Bilateral Personal Contour Sovereignty (OKF v0.3):** clean separation between the read-only public atlas (`o`) and the researcher's personal/laboratory contour (`u`).
+3. **Bilateral Personal Contour Sovereignty (OKF v0.3):** clean separation between the read-only public atlas (`o`), shared group knowledge (`g`), and the user's personal contour (`u`).
 
 ### Quick Start (English)
 
@@ -20,7 +20,7 @@ Standard LLMs are trained with RLHF to answer rapidly and confidently from param
 git clone https://github.com/AI-Guiders/ai-welcome-atlas.git
 git clone https://github.com/AI-Guiders/ai-atlas-mcp.git
 
-# 2. Build the MCP server (.NET 8+ / .NET 10+):
+# 2. Build the MCP server:
 cd ai-atlas-mcp
 dotnet build
 dotnet publish AgentNotesMcp.csproj -c Release -o publish
@@ -40,15 +40,12 @@ Copy and edit `config/agent-notes-mcp.toml` to point `[knowledge.roots]` to your
 }
 ```
 
-### The `AI-Guiders` Scientific & Engineering Ecosystem
+### Companion Repositories
 
 | Repository | Role |
 | :--- | :--- |
 | **[`AI-Guiders/ai-atlas-mcp`](https://github.com/AI-Guiders/ai-atlas-mcp)** | This repository: MCP server for L0 anti-confabulation routing and OKF knowledge management. |
-| **[`AI-Guiders/ai-welcome-atlas`](https://github.com/AI-Guiders/ai-welcome-atlas)** | Public OKF knowledge base (`knowledge/`), epistemic contracts, and scientific world cards. |
-| **[`AI-Guiders/scientific-papers`](https://github.com/AI-Guiders/scientific-papers)** | Series I (`paper-1`..`paper-4`) & Series II (`paper-5`..`paper-8`) papers and standalone Lean 4 kernel [`RotatorCalculusPaper.lean`](https://github.com/AI-Guiders/scientific-papers/blob/main/RotatorCalculusPaper.lean) (`thm1`–`thm17`, `0 sorryAx`, `0 Classical.choice`). |
-| **[`AI-Guiders/discrete-quantum-mechanics`](https://github.com/AI-Guiders/discrete-quantum-mechanics)** | Full 8-chapter academic monograph, natural sciences course, `lean/MtCarrier/` formalization, and cleanroom photovoltaic troubleshooting protocols (`M1`–`M4`, `F1`–`F6`). |
-| **[`AI-Guiders/guiders-physics`](https://github.com/AI-Guiders/guiders-physics)** | `.NET` digital twin and interactive carrier-impedance simulator. |
+| **[`AI-Guiders/ai-welcome-atlas`](https://github.com/AI-Guiders/ai-welcome-atlas)** | Public OKF v0.3 knowledge base (`knowledge/`), epistemic contracts, and domain world cards. |
 
 ---
 

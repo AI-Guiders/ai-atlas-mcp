@@ -1481,6 +1481,77 @@ ok
         Assert.Contains("Ambiguous", ambiguousConnectedEx.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void KbList_AllowedRootsAndHubDot_FilterMultiRootSubtreesProperly()
+    {
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var handlers = new ToolHandlers(storage);
+        var bundleRoot = temp.RootPath;
+        var knowledge = Path.Combine(bundleRoot, "knowledge");
+        Directory.CreateDirectory(Path.Combine(knowledge, "worlds", "w1"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "META"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "adr"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "work", "projects", "p1"));
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "SHOWCASE.md"),
+            "---\ntype: KB\ntitle: Showcase Hub\nstatus: stable\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "worlds", "w1", "README.md"),
+            "---\ntype: World\ntitle: W1\nstatus: stable\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "META", "core.md"),
+            "---\ntype: KB\ntitle: Meta Core\nstatus: stable\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "adr", "001.md"),
+            "---\ntype: ADR\ntitle: World ADR\nstatus: stable\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "work", "projects", "p1", "README.md"),
+            "---\ntype: Project\ntitle: P1\nstatus: stable\n---\n",
+            Encoding.UTF8);
+
+        var worldJson = handlers.Handle("kb_list", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["where"] = JsonSerializer.SerializeToElement(new { id = new { exists = true } }),
+            ["allowed_roots"] = JsonSerializer.SerializeToElement(new[] { "worlds", "META", "adr", "." })
+        });
+
+        using (var doc = JsonDocument.Parse(worldJson))
+        {
+            var ids = doc.RootElement.GetProperty("files")
+                .EnumerateArray()
+                .Select(f => f.GetProperty("id").GetString()!)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToArray();
+            Assert.Equal(["META/core", "SHOWCASE", "adr/001", "worlds/w1/README"], ids);
+            Assert.Equal(4, doc.RootElement.GetProperty("total").GetInt32());
+        }
+
+        var hubJson = handlers.Handle("kb_list", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["subdir"] = JsonSerializer.SerializeToElement("."),
+            ["where"] = JsonSerializer.SerializeToElement(new { id = new { exists = true } })
+        });
+
+        using (var doc = JsonDocument.Parse(hubJson))
+        {
+            Assert.True(doc.RootElement.GetProperty("hub").GetBoolean());
+            var ids = doc.RootElement.GetProperty("files")
+                .EnumerateArray()
+                .Select(f => f.GetProperty("id").GetString()!)
+                .ToArray();
+            Assert.Equal(["SHOWCASE"], ids);
+        }
+    }
+
     private sealed class TempWorkspace : IDisposable
     {
         private TempWorkspace(string rootPath, string workspacePath, string notesFilePath)

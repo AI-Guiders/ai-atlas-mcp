@@ -86,7 +86,7 @@ HOT ONLY — grep agent-notes.md (L0/L1 session notes). Not corpus KB — use re
 
 ### `kb_list`
 
-Проекция графа OKF по узлам и связям в knowledge/. Поддерживает произвольный фильтр where: { field: value } (напр. { state: "active", parent: "guiders-federation" }), стандартные фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query) и validate=true.
+Проекция графа OKF по узлам и связям в knowledge/. Поддерживает булев фильтр where (and/or/not, операторы eq/neq/in/not_in/contains/exists по любым YAML-полям, tag и связям connected_to/edge_kind, а также плоский { state: "active", parent: "..." }), стандартные фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query) и validate=true.
 
 ### `recall_knowledge`
 

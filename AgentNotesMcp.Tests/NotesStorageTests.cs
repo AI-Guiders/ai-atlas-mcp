@@ -1335,6 +1335,152 @@ ok
         }
     }
 
+    [Fact]
+    public void ListKnowledgeFiles_QueryRankingAndIncrementalCacheUpdate_RankHubsFirstAndReflectWrites()
+    {
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var bundleRoot = temp.RootPath;
+        var knowledge = Path.Combine(bundleRoot, "knowledge");
+        Directory.CreateDirectory(Path.Combine(knowledge, "personal", "ah-history"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "work", "projects", "cascade-ide"));
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "index.md"),
+            "---\nokf_version: \"0.3\"\ntitle: Test Atlas\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "personal", "ah-history", "ah-hot-full-00.md"),
+            "---\ntype: Note\ntitle: Hot Dump\ndescription: \"PersonalCursorFolder/.cascade-ide/agent-notes.md\"\nstatus: stable\ntags: [history]\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "work", "projects", "cascade-ide", "README.md"),
+            "---\ntype: Project\ntitle: CascadeIDE (cascade-ide)\ndescription: Agent IDE\nstatus: stable\nproject: cascade-ide\ntags: [cascade-ide, ssot]\n---\n",
+            Encoding.UTF8);
+
+        var firstJson = storage.ListKnowledgeFiles(bundleRoot, null, null, query: "cascade-ide", limit: 10);
+        using (var doc = JsonDocument.Parse(firstJson))
+        {
+            Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
+            var files = doc.RootElement.GetProperty("files");
+            Assert.Equal(2, files.GetArrayLength());
+            Assert.Equal("work/projects/cascade-ide/README", files[0].GetProperty("id").GetString());
+            Assert.Equal("personal/ah-history/ah-hot-full-00", files[1].GetProperty("id").GetString());
+        }
+
+        var hitJson = storage.ListKnowledgeFiles(bundleRoot, null, null, query: "cascade-ide", limit: 10);
+        using (var doc = JsonDocument.Parse(hitJson))
+        {
+            Assert.Equal("hit", doc.RootElement.GetProperty("cache").GetString());
+        }
+
+        storage.WriteKnowledgeFile(
+            bundleRoot,
+            "work/projects/cascade-ide/spec.md",
+            "---\ntype: KB\ntitle: CascadeIDE Spec\nstatus: stable\nproject: cascade-ide\n---\n\nSee [README](README.md).\n");
+
+        var afterWriteJson = storage.ListKnowledgeFiles(bundleRoot, null, null, query: "cascade-ide", validate: true, limit: 10);
+        using (var doc = JsonDocument.Parse(afterWriteJson))
+        {
+            Assert.Equal("miss", doc.RootElement.GetProperty("cache").GetString());
+            Assert.Equal(3, doc.RootElement.GetProperty("total").GetInt32());
+            Assert.True(doc.RootElement.GetProperty("validation").GetProperty("ok").GetBoolean());
+            Assert.Equal("work/projects/cascade-ide/README", doc.RootElement.GetProperty("files")[0].GetProperty("id").GetString());
+        }
+
+        var afterWriteHitJson = storage.ListKnowledgeFiles(bundleRoot, null, null, query: "cascade-ide", validate: true, limit: 10);
+        using (var doc = JsonDocument.Parse(afterWriteHitJson))
+        {
+            Assert.Equal("hit", doc.RootElement.GetProperty("cache").GetString());
+        }
+    }
+
+    [Fact]
+    public void KbList_BooleanWhereFilter_SupportsAndOrNotOperatorsAndEdges()
+    {
+        using var temp = TempWorkspace.Create();
+        using var env = EnvVarScope.Set("AGENT_NOTES_FILE", temp.NotesFilePath);
+        var storage = new NotesStorage();
+        var handlers = new ToolHandlers(storage);
+        var bundleRoot = temp.RootPath;
+        var knowledge = Path.Combine(bundleRoot, "knowledge");
+        Directory.CreateDirectory(Path.Combine(knowledge, "projects", "alpha"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "projects", "beta"));
+        Directory.CreateDirectory(Path.Combine(knowledge, "adr"));
+
+        File.WriteAllText(
+            Path.Combine(knowledge, "index.md"),
+            "---\nokf_version: \"0.3\"\ntitle: Bool Test\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "projects", "alpha", "README.md"),
+            "---\ntype: Project\ntitle: Alpha\nstatus: stable\nstate: active\nproject: alpha\ntags: [core]\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "projects", "beta", "README.md"),
+            "---\ntype: Project\ntitle: Beta\nstatus: stable\nstate: archived\nproject: beta\n---\n",
+            Encoding.UTF8);
+        File.WriteAllText(
+            Path.Combine(knowledge, "adr", "001.md"),
+            "---\ntype: ADR\ntitle: Graph Filter ADR\nstatus: stable\n---\n\nSee [Alpha](../projects/alpha/README.md).\n",
+            Encoding.UTF8);
+
+        var whereEl = JsonSerializer.SerializeToElement(new
+        {
+            or = new object[]
+            {
+                new { type = "Project", state = "archived" },
+                new { type = "ADR", connected_to = "projects/alpha/README", not = new { status = "deprecated" } }
+            }
+        });
+
+        var json = handlers.Handle("kb_list", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["where"] = whereEl,
+            ["include_fields"] = JsonSerializer.SerializeToElement(true),
+        });
+
+        using (var doc = JsonDocument.Parse(json))
+        {
+            Assert.True(doc.RootElement.GetProperty("typed").GetBoolean());
+            var ids = doc.RootElement.GetProperty("files")
+                .EnumerateArray()
+                .Select(f => f.GetProperty("id").GetString()!)
+                .ToArray();
+            Assert.Equal(["adr/001", "projects/beta/README"], ids);
+        }
+
+        var notArchivedJson = handlers.Handle("kb_list", new Dictionary<string, JsonElement>
+        {
+            ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+            ["where"] = JsonSerializer.SerializeToElement(new
+            {
+                type = new { @in = new[] { "Project", "ADR" } },
+                state = new { neq = "archived" }
+            })
+        });
+
+        using (var doc = JsonDocument.Parse(notArchivedJson))
+        {
+            var ids = doc.RootElement.GetProperty("files")
+                .EnumerateArray()
+                .Select(f => f.GetProperty("id").GetString()!)
+                .ToArray();
+            Assert.Equal(["adr/001", "projects/alpha/README"], ids);
+        }
+
+        // Ambiguous connected_to ("README" matches both alpha/README and beta/README) throws instead of silent miss
+        var ambiguousConnectedEx = Assert.Throws<ArgumentException>(() =>
+            handlers.Handle("kb_list", new Dictionary<string, JsonElement>
+            {
+                ["knowledge_path"] = JsonSerializer.SerializeToElement(bundleRoot),
+                ["connected_to"] = JsonSerializer.SerializeToElement("README")
+            }));
+        Assert.Contains("Ambiguous", ambiguousConnectedEx.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class TempWorkspace : IDisposable
     {
         private TempWorkspace(string rootPath, string workspacePath, string notesFilePath)

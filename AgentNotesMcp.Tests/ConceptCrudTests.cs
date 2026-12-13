@@ -158,6 +158,86 @@ public sealed class ConceptCrudTests
         Assert.Equal("widgets/ui/my-first-widget.md", doc.RootElement.GetProperty("path").GetString());
     }
 
+    [Fact]
+    public void KbAdd_And_KbGet_ResolveParentDirAndRejectAmbiguousAndTraversal()
+    {
+        using var root = CreateGitKbRoot();
+        if (root is null) return;
+        using var runtime = AgentNotesTestToml.InstallForRoot(root.Path);
+        var handlers = new ToolHandlers(new NotesStorage());
+
+        handlers.Handle("kb_add", Args(new
+        {
+            type = "Template",
+            title = "Task Under Parent",
+            status = "stable",
+            path = "templates/task.md",
+            fields = new Dictionary<string, object?>
+            {
+                ["target_type"] = "Task",
+                ["path_pattern"] = "{parent_dir}/tasks/{slug}.md"
+            }
+        }));
+
+        handlers.Handle("kb_add", Args(new
+        {
+            type = "Project",
+            title = "Alpha Hub",
+            path = "work/projects/alpha/notes/README.md",
+            fields = new Dictionary<string, object?>
+            {
+                ["project"] = "alpha-hub",
+                ["aliases"] = new[] { "alpha-alias" }
+            }
+        }));
+
+        handlers.Handle("kb_add", Args(new
+        {
+            type = "Project",
+            title = "Beta Hub",
+            path = "work/projects/beta/notes/README.md",
+            fields = new Dictionary<string, object?> { ["project"] = "beta-hub" }
+        }));
+
+        // {parent_dir} resolves parent via alias
+        var addedTask = handlers.Handle("kb_add", Args(new
+        {
+            type = "Task",
+            title = "Verify Tree",
+            fields = new Dictionary<string, object?> { ["parent"] = "alpha-alias" }
+        }));
+        using (var doc = JsonDocument.Parse(addedTask))
+        {
+            Assert.Equal("work/projects/alpha/notes/tasks/verify-tree.md", doc.RootElement.GetProperty("path").GetString());
+        }
+
+        // kb_get resolves by partial tree suffix
+        var getBySuffix = handlers.Handle("kb_get", Args(new { id = "beta/notes", mode = "outline" }));
+        using (var doc = JsonDocument.Parse(getBySuffix))
+        {
+            Assert.Equal("work/projects/beta/notes/README.md", doc.RootElement.GetProperty("file_path").GetString());
+        }
+
+        // kb_get rejects colliding bare directory/README names instead of picking silently
+        var ambiguousEx = Assert.Throws<ArgumentException>(() =>
+            handlers.Handle("kb_get", Args(new { id = "notes" })));
+        Assert.Contains("Ambiguous", ambiguousEx.Message, StringComparison.OrdinalIgnoreCase);
+
+        // kb_get rejects path traversal
+        Assert.Throws<ArgumentException>(() =>
+            handlers.Handle("kb_get", Args(new { path = "../../outside.md" })));
+
+        // kb_add refuses ambiguous parent in {parent_dir}
+        var ambiguousParentEx = Assert.Throws<ArgumentException>(() =>
+            handlers.Handle("kb_add", Args(new
+            {
+                type = "Task",
+                title = "Ambiguous Task",
+                fields = new Dictionary<string, object?> { ["parent"] = "notes" }
+            })));
+        Assert.Contains("Ambiguous", ambiguousParentEx.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static IReadOnlyDictionary<string, JsonElement> Args(object obj)
     {
         var json = JsonSerializer.Serialize(obj);

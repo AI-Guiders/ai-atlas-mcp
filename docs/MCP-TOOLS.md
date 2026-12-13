@@ -14,7 +14,7 @@
 
 ### `route_context`
 
-Подобрать релевантные секции из agent-notes.md по запросу и собрать компактный context-пакет (router-first). Не индексирует файлы knowledge/ — длинные playbook/kb подгружать отдельно через read_knowledge_file (напр. playbook-multi-project-context-v1.md, index-knowledge-router-v1.md). Резолв scope: active_scope (если передан) → workspace-scope-map-v1 (по workspace_path) → опционально current: в секции active-scope (легаси) → иначе встроенный fallback (door-to-singularity).
+Подобрать релевантные секции из agent-notes.md по запросу и собрать компактный context-пакет (router-first). Не индексирует файлы knowledge/ — концепты KB подгружать отдельно через kb_get или recall_knowledge. Резолв scope: active_scope (если передан) → workspace-scope-map-v1 (по workspace_path) → опционально current: в секции active-scope (легаси) → иначе встроенный fallback (door-to-singularity).
 
 ### `write_agent_notes`
 
@@ -68,33 +68,25 @@ HOT ONLY — grep agent-notes.md (L0/L1 session notes). Not corpus KB — use re
 
 Починить разметку секций: дубли → keep last, убрать orphan/unclosed маркеры, канон блоков. По умолчанию preview; apply=true пишет. Hot: workspace_path. Knowledge: file_path.
 
-### `write_knowledge_file`
+### `kb_add`
 
-Записать файл в каталог knowledge/ (полная замена). История — через git commit (ADR-027), .revisions не пишутся; запись поверх незакоммиченных внешних правок отклоняется. Запись только в primary; read-only roots (knowledge_root_id=group) отклоняются. Shorter rewrite of an existing file requires allow_shrink=true (same policy as cdp_buffer set_text) — prefer append/upsert for surgical edits.
+Создать новую сущность (концепт OKF) в графе KB: type, title, произвольные поля fields (в YAML frontmatter) и опциональное body. Путь задаётся через path, dir (+ slug) или берётся из Template с path_pattern. Сериализация через OKF AST + автокоммит в git (ADR-027).
 
-### `append_knowledge_file`
+### `kb_get`
 
-Добавить блок в конец файла в knowledge/ без перезаписи. История — через git commit (ADR-027), .revisions не пишутся.
+Прочитать сущность графа KB по path, id или фильтру where (напр. { project: "cascade-ide" }). mode=outline (default): полный frontmatter (включая все fields) + секции + входящие/исходящие связи графа; mode=full: текст; mode=slice|path|mermaid: графовый запрос; section: конкретная секция.
 
-### `upsert_knowledge_section`
+### `kb_update`
 
-Вставить или обновить секцию в файле knowledge/ по section_id (маркеры <!-- section:ID --> ... <!-- /section:ID -->). Дубли/битая разметка → REJECTED. История — через git commit (ADR-027), .revisions не пишутся.
+Точечно обновить сущность KB по path/id/where: изменить поля frontmatter (set, add, remove), обновить/удалить секцию тела (section_id/section_content/delete_section), append_body или перенести (move_to) через OKF AST round-trip + git commit (ADR-027).
 
-### `delete_knowledge_file`
+### `kb_delete`
 
-Удалить файл из каталога knowledge/. file_path — относительный путь (без '..'). Если файла нет — NO_CHANGES.
+Удалить сущность KB по path/id/where. По умолчанию (force=false) запрещает удаление, если на узел ссылаются другие узлы графа. История сохраняется в git (ADR-027).
 
-### `delete_knowledge_section`
+### `kb_list`
 
-Удалить секцию из файла knowledge/ по section_id (блок между <!-- section:ID --> и <!-- /section:ID -->). Если секции нет — NO_CHANGES.
-
-### `read_knowledge_file`
-
-Прочитать концепт из knowledge/. mode=outline (рекомендуется): frontmatter + AST-секции + графовые связи (incoming/outgoing) и валидация файла. section: извлечь конкретную секцию/заголовок (без угадывания строк). mode=full (default): текст или offset/limit. mode=slice|path|mermaid: графовые запросы вокруг file_path (для path обязателен target_path).
-
-### `list_knowledge_files`
-
-Проекция графа OKF по узлам и связям в knowledge/. Пересекает любые графовые фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query). validate=true добавляет итоги проверки без спама старых предупреждений.
+Проекция графа OKF по узлам и связям в knowledge/. Поддерживает произвольный фильтр where: { field: value } (напр. { state: "active", parent: "guiders-federation" }), стандартные фильтры (type, domain, world, contour, layer, scope, project, status, trust, epistemic, edge_kind, connected_to, subdir, query) и validate=true.
 
 ### `recall_knowledge`
 

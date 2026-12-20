@@ -22,7 +22,7 @@ Create a new OKF v0.3 concept in a bundle with type, title, arbitrary YAML front
 
 ### `okf_update`
 
-Patch an existing OKF v0.3 concept selected by path, id, or where: mutate frontmatter fields (set, add, remove), replace/append Markdown body or update/delete a section block, or relocate via move_to with lossless OKF AST round-trip and post-write graph validation. Relocation also rewrites stale references across the bundle (body links pointing to the moved path and bundle-root-relative frontmatter refs in other concepts, plus the moved card's own body links) and reports them in rewritten_references.
+Patch an existing OKF v0.3 concept selected by path, id, or where: mutate frontmatter fields (set, add, remove), replace/append Markdown body or update/delete a section block, or relocate via move_to with lossless OKF AST round-trip and post-write graph validation. Relocation also rewrites stale references across the bundle (body links pointing to the moved path and bundle-root-relative frontmatter refs in other concepts, plus the moved card's own body links) and reports them in rewritten_references. Sections can also be addressed by Markdown heading (heading param resolved via the Markdig AST: atomic replace of direct content, whole-branch delete, or insert_after_heading).
 
 ### `okf_delete`
 

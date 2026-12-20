@@ -2,10 +2,14 @@ using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Text.Json;
 using AgentNotes.Core;
+using AgentNotesMcp;
 using AgentNotesMcp.Status;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+
+if (OkfSliceCli.IsSliceInvocation(args))
+    return OkfSliceCli.Run(args);
 
 Console.Error.WriteLine($"AgentNotesMcp: mcp-json relaxed = {McpJsonRelax.EnsureRelaxed()}");
 

@@ -46,9 +46,10 @@ public sealed class AgentNotesStatusTests
         var html = AgentNotesStatusHtmlRenderer.RenderToolsPage(tools);
 
         Assert.Contains("tools-catalog", html, StringComparison.Ordinal);
-        Assert.Contains("<code>memory_health</code>", html, StringComparison.Ordinal);
-        var memoryHealth = tools.First(t => t.Name == "memory_health");
-        Assert.Contains(memoryHealth.Description, html, StringComparison.Ordinal);
+        Assert.Equal(5, tools.Length);
+        Assert.Contains("<code>okf_list</code>", html, StringComparison.Ordinal);
+        var okfList = tools.First(t => t.Name == "okf_list");
+        Assert.Contains(okfList.Description, html, StringComparison.Ordinal);
     }
 
     [Fact]

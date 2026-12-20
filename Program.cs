@@ -77,31 +77,19 @@ var options = new McpServerOptions
                 var isError = handlers.IsWriteError(name, text);
                 AgentNotesToolCallRingBuffer.Record(name, args, text, isError, sw.ElapsedMilliseconds);
 
-                return ValueTask.FromResult(new CallToolResult
-                {
-                    Content = [new TextContentBlock { Text = text }],
-                    IsError = isError
-                });
+                return ValueTask.FromResult(ToolHandlers.CreateCallToolResult(text, isError));
             }
             catch (ArgumentException ex)
             {
                 var message = $"Error: {ex.Message}";
                 AgentNotesToolCallRingBuffer.Record(name, args, message, isError: true, sw.ElapsedMilliseconds);
-                return ValueTask.FromResult(new CallToolResult
-                {
-                    Content = [new TextContentBlock { Text = message }],
-                    IsError = true
-                });
+                return ValueTask.FromResult(ToolHandlers.CreateCallToolResult(message, isError: true));
             }
             catch (Exception ex)
             {
                 var message = "Error: " + ex.Message;
                 AgentNotesToolCallRingBuffer.Record(name, args, message, isError: true, sw.ElapsedMilliseconds);
-                return ValueTask.FromResult(new CallToolResult
-                {
-                    Content = [new TextContentBlock { Text = message }],
-                    IsError = true
-                });
+                return ValueTask.FromResult(ToolHandlers.CreateCallToolResult(message, isError: true));
             }
         }
     }
